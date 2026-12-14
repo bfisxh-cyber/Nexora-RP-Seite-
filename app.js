@@ -29,49 +29,55 @@ $("#menuToggle").addEventListener("click",()=>$("#mainNav").classList.toggle("op
 
 function openAuth(mode){
   authMode=mode;
-  $("#authTitle").textContent=mode==="login"?"Willkommen zurück.":"Erstelle deinen Account.";
-  $("#authSubtitle").textContent=mode==="login"?"Melde dich mit deiner E-Mail-Adresse und deinem Passwort an.":"Wähle deinen Community-Namen und ein sicheres Passwort.";
-  $("#usernameField").classList.toggle("hidden",mode==="login");
-  $("#authUsername").required=mode==="register";
-  $("#authEmail").autocomplete=mode==="login"?"username":"email";
-  $("#authSubmit").innerHTML=mode==="login"?'Einloggen <span>↗</span>':'Account erstellen <span>↗</span>';
+  $("#authTitle").textContent=mode==="login"?"Willkommen zurÃ¼ck.":"Erstelle deinen Account.";
+  $("#authSubtitle").textContent=mode==="login"?"Melde dich mit deinem Benutzernamen und Passwort an.":"WÃ¤hle deinen Community-Namen und ein sicheres Passwort.";
+  $("#usernameField").classList.remove("hidden");
+  $("#authUsername").required=true;
+  $("#authUsername").autocomplete="username";
+  $("#authSubmit").innerHTML=mode==="login"?'Einloggen <span>â†—</span>':'Account erstellen <span>â†—</span>';
   $("#authPassword").autocomplete=mode==="login"?"current-password":"new-password";
   $("#authSwitch").innerHTML=mode==="login"?'Noch kein Konto? <button type="button" data-open-auth="register">Jetzt registrieren</button>':'Du hast schon ein Konto? <button type="button" data-open-auth="login">Jetzt einloggen</button>';
   $("#authMessage").textContent="";
   $("#authForm").reset();
   navigate("auth");
 }
+function usernameToAuthEmail(username){
+  // Supabase Auth verlangt intern eine E-Mail-Adresse. Diese feste Alias-Adresse
+  // wird aus dem Benutzernamen gebildet; sie ist keine echte Mailadresse.
+  return username.trim().toLowerCase()+"@users.nexora-rp.invalid";
+}
 $("#authForm").addEventListener("submit",async e=>{
   e.preventDefault();
-  const email=$("#authEmail").value.trim().toLowerCase();
-  const password=$("#authPassword").value;
   const username=$("#authUsername").value.trim();
-  const submit=$("#authSubmit");submit.disabled=true;submit.textContent="Bitte warten …";
+  const password=$("#authPassword").value;
+  const email=usernameToAuthEmail(username);
+  const submit=$("#authSubmit");submit.disabled=true;submit.textContent="Bitte warten â€¦";
   $("#authMessage").textContent="";
   try{
-    if(!supabaseClient) throw new Error("Supabase ist noch nicht eingerichtet. Trage zuerst Project URL und Publishable Key in public/config.js ein.");
+    if(!supabaseClient) throw new Error("Supabase ist noch nicht eingerichtet. PrÃ¼fe Project URL und Publishable Key in config.js.");
+    if(!/^[A-Za-z0-9_]{3,20}$/.test(username)) throw new Error("Dein Benutzername muss 3â€“20 Zeichen haben. Erlaubt sind Buchstaben, Zahlen und _. ");
+    if(password.length<8) throw new Error("Dein Passwort muss mindestens 8 Zeichen haben.");
     if(authMode==="register") {
-      if(!/^[A-Za-z0-9_ ]{3,20}$/.test(username)) throw new Error("Dein Name muss 3–20 Zeichen haben. Erlaubt sind Buchstaben, Zahlen und _. ");
-      const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username},emailRedirectTo:window.location.origin}});
+      const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username}}});
       if(error) throw error;
       if(data.session){updateUser(data.user);toast("Dein Account wurde erstellt.");navigate("home");}
-      else {$("#authMessage").textContent="Fast geschafft! Bitte bestätige deine E-Mail-Adresse über den Link in deinem Postfach. Danach kannst du dich anmelden.";}
+      else {$("#authMessage").textContent="Die Registrierung wurde angelegt, aber Supabase verlangt noch eine BestÃ¤tigung. Bitte schalte in Supabase unter Authentication â†’ Providers â†’ Email die E-Mail-BestÃ¤tigung aus und versuche es erneut.";}
     } else {
       const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
-      if(error) throw error;
+      if(error) throw new Error("Anmeldung fehlgeschlagen. PrÃ¼fe Benutzername und Passwort.");
       updateUser(data.user);toast("Du bist angemeldet.");navigate("home");
     }
-  }catch(err){$("#authMessage").textContent=err.message||"Anmeldung gerade nicht möglich."}
-  finally{submit.disabled=false;submit.innerHTML=authMode==="login"?'Einloggen <span>↗</span>':'Account erstellen <span>↗</span>'}
+  }catch(err){$("#authMessage").textContent=err.message||"Anmeldung gerade nicht mÃ¶glich."}
+  finally{submit.disabled=false;submit.innerHTML=authMode==="login"?'Einloggen <span>â†—</span>':'Account erstellen <span>â†—</span>'}
 });
 function updateUser(user){
   const logged=!!user;
   $("#navActions").classList.toggle("hidden",logged);
   $("#userMenu").classList.toggle("hidden",!logged);
-  if(user) $("#userName").textContent=user.user_metadata?.username || user.email || "Spieler";
+  if(user) $("#userName").textContent=user.user_metadata?.username || "Spieler";
 }
 async function loadUser(){if(!supabaseClient)return;try{const {data}=await supabaseClient.auth.getSession();updateUser(data.session?.user||null);supabaseClient.auth.onAuthStateChange((_event,session)=>updateUser(session?.user||null));}catch{}}
-$("#logoutBtn").addEventListener("click",async()=>{try{if(supabaseClient)await supabaseClient.auth.signOut();updateUser(null);toast("Du wurdest abgemeldet.")}catch{toast("Abmelden gerade nicht möglich.")}});
+$("#logoutBtn").addEventListener("click",async()=>{try{if(supabaseClient)await supabaseClient.auth.signOut();updateUser(null);toast("Du wurdest abgemeldet.")}catch{toast("Abmelden gerade nicht mÃ¶glich.")}});
 
 function mdToSafeHtml(text){
   const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -83,13 +89,13 @@ function mdToSafeHtml(text){
       if(!inQuote){out.push("<div class='rule-intro'>");inQuote=true}
       out.push("<p>"+esc(t.replace(/^>\s?/,""))+"</p>");continue;
     } else if(inQuote){out.push("</div>");inQuote=false}
-    if(t.startsWith("━━━━━━━━")){out.push("<hr style='border:0;border-top:1px solid #a855f733;margin:18px 0'>");continue}
+    if(t.startsWith("â”â”â”â”â”â”â”â”")){out.push("<hr style='border:0;border-top:1px solid #a855f733;margin:18px 0'>");continue}
     if(t.startsWith("# ")){out.push("<h1>"+esc(t.replace(/^#\s*/,""))+"</h1>");continue}
     if(t.startsWith("## ")){out.push("<h2>"+esc(t.replace(/^##\s*/,""))+"</h2>");continue}
     if(t.startsWith("### ")){out.push("<h3>"+esc(t.replace(/^###\s*/,""))+"</h3>");continue}
     if(t.startsWith("**")&&t.endsWith("**")){out.push("<h3>"+esc(t.slice(2,-2))+"</h3>");continue}
-    if(t.startsWith("・")){out.push("<p>"+esc(t)+"</p>");continue}
-    if(t.startsWith("**➤")||t.startsWith("**§")){
+    if(t.startsWith("ãƒ»")){out.push("<p>"+esc(t)+"</p>");continue}
+    if(t.startsWith("**âž¤")||t.startsWith("**Â§")){
       out.push("<div class='rule-item'><h3>"+esc(t.replace(/\*\*/g,""))+"</h3>");continue;
     }
     if(t.startsWith("**")&&out[out.length-1]?.startsWith("<div class='rule-item'>")){
@@ -118,7 +124,7 @@ function renderRules(){
     a.addEventListener("click",e=>{e.preventDefault();h.scrollIntoView({behavior:"smooth",block:"start"});$$(".toc-link",toc).forEach(x=>x.classList.remove("active"));a.classList.add("active")});
     toc.append(a);
   });
-  $("#ruleCount").textContent=activeRule==="discord"?"Discord-Regelwerk · 10 Kategorien":"Ingame-Regelwerk · 13 Kategorien";
+  $("#ruleCount").textContent=activeRule==="discord"?"Discord-Regelwerk Â· 10 Kategorien":"Ingame-Regelwerk Â· 13 Kategorien";
   $("#ruleSearch").value="";
 }
 $$("[data-rule]").forEach(btn=>btn.addEventListener("click",()=>{
@@ -159,8 +165,8 @@ function gameTicTacToe(){
  function reset(){board=Array(9).fill("");over=false;status.textContent="Du bist X. Der Computer ist O.";draw()}draw();addReset(reset);
 }
 function gameRps(){
- const status=addStatus("Wähle deinen Zug.");const choices=[["✊","Stein"],["✋","Papier"],["✌","Schere"]];const row=document.createElement("div");row.className="rps-choices";gameMount.append(row);
- choices.forEach(([icon,name])=>{const b=document.createElement("button");b.className="rps-choice";b.innerHTML=icon+"<small style='display:block;font-size:10px'>"+name+"</small>";b.onclick=()=>{const cpu=choices[Math.floor(Math.random()*3)];let result=name===cpu[1]?"Unentschieden":({Stein:"Schere",Papier:"Stein",Schere:"Papier"}[name]===cpu[1]?"Du gewinnst!":"Computer gewinnt.");status.textContent=`Du: ${name} · Computer: ${cpu[1]} · ${result}`};row.append(b)});
+ const status=addStatus("WÃ¤hle deinen Zug.");const choices=[["âœŠ","Stein"],["âœ‹","Papier"],["âœŒ","Schere"]];const row=document.createElement("div");row.className="rps-choices";gameMount.append(row);
+ choices.forEach(([icon,name])=>{const b=document.createElement("button");b.className="rps-choice";b.innerHTML=icon+"<small style='display:block;font-size:10px'>"+name+"</small>";b.onclick=()=>{const cpu=choices[Math.floor(Math.random()*3)];let result=name===cpu[1]?"Unentschieden":({Stein:"Schere",Papier:"Stein",Schere:"Papier"}[name]===cpu[1]?"Du gewinnst!":"Computer gewinnt.");status.textContent=`Du: ${name} Â· Computer: ${cpu[1]} Â· ${result}`};row.append(b)});
 }
 function gameConnect(){
  let b=Array.from({length:6},()=>Array(7).fill(0)),turn=1,over=false;const status=addStatus("Du bist Lila. Computer ist Pink.");
@@ -171,7 +177,7 @@ function gameConnect(){
  function reset(){b=Array.from({length:6},()=>Array(7).fill(0));turn=1;over=false;status.textContent="Du bist Lila. Computer ist Pink.";draw()}draw();addReset(reset);
 }
 function gameSnake(){
- const wrap=document.createElement("div");wrap.className="snake-wrap";wrap.innerHTML='<canvas class="snake-canvas" width="420" height="420"></canvas><div class="game-status">Punkte: <b id="snakeScore">0</b> · Steuerung: Pfeiltasten oder WASD</div><button class="btn btn-primary" id="snakeStart">Start / Neustart</button>';gameMount.append(wrap);
+ const wrap=document.createElement("div");wrap.className="snake-wrap";wrap.innerHTML='<canvas class="snake-canvas" width="420" height="420"></canvas><div class="game-status">Punkte: <b id="snakeScore">0</b> Â· Steuerung: Pfeiltasten oder WASD</div><button class="btn btn-primary" id="snakeStart">Start / Neustart</button>';gameMount.append(wrap);
  const canvas=$(".snake-canvas",wrap),ctx=canvas.getContext("2d"),scoreEl=$("#snakeScore",wrap);let timer=null,snake,dir,food,score,alive=false;
  function reset(){clearInterval(timer);snake=[{x:10,y:10},{x:9,y:10},{x:8,y:10}];dir={x:1,y:0};food={x:15,y:10};score=0;alive=true;scoreEl.textContent=0;draw();timer=setInterval(tick,105)}
  function draw(){ctx.fillStyle="#0a0911";ctx.fillRect(0,0,420,420);ctx.fillStyle="#d946ef";ctx.fillRect(food.x*20,food.y*20,17,17);snake.forEach((p,i)=>{ctx.fillStyle=i?"#8b5cf6":"#e9d5ff";ctx.fillRect(p.x*20+1,p.y*20+1,18,18)})}
@@ -180,13 +186,12 @@ function gameSnake(){
  $("#snakeStart",wrap).onclick=reset;draw();
 }
 function gameChess(){
- const board=["♜","♞","♝","♛","♚","♝","♞","♜","♟","♟","♟","♟","♟","♟","♟","♟","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","♙","♙","♙","♙","♙","♙","♙","♙","♖","♘","♗","♕","♔","♗","♘","♖"];
- let selected=null,turn="white";const status=addStatus("Weiß ist am Zug. Lokales Schachbrett – Zugauswahl zum Verschieben.");
+ const board=["â™œ","â™ž","â™","â™›","â™š","â™","â™ž","â™œ","â™Ÿ","â™Ÿ","â™Ÿ","â™Ÿ","â™Ÿ","â™Ÿ","â™Ÿ","â™Ÿ","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","","â™™","â™™","â™™","â™™","â™™","â™™","â™™","â™™","â™–","â™˜","â™—","â™•","â™”","â™—","â™˜","â™–"];
+ let selected=null,turn="white";const status=addStatus("WeiÃŸ ist am Zug. Lokales Schachbrett â€“ Zugauswahl zum Verschieben.");
  const grid=document.createElement("div");grid.className="chess-board";gameMount.append(grid);
  function draw(){grid.innerHTML="";board.forEach((piece,i)=>{const b=document.createElement("button");const row=Math.floor(i/8),col=i%8;b.className="chess-square "+((row+col)%2?"dark":"light")+(selected===i?" selected":"");b.textContent=piece;b.onclick=()=>select(i);grid.append(b)})}
- function select(i){if(selected===null){if(!board[i])return;selected=i;draw();return}if(selected===i){selected=null;draw();return}const piece=board[selected];const isWhite=/[♙♖♘♗♕♔]/.test(piece);if((turn==="white")!==isWhite){selected=null;draw();return}board[i]=piece;board[selected]="";selected=null;turn=turn==="white"?"black":"white";status.textContent=(turn==="white"?"Weiß":"Schwarz")+" ist am Zug. Hinweis: Dieses Brett ist eine einfache lokale Zug-Demo, keine vollständige Schach-Engine.";draw()}
- draw();addStatus("Hinweis: Die Demo prüft keine vollständigen Schachregeln oder Schachzüge.");
+ function select(i){if(selected===null){if(!board[i])return;selected=i;draw();return}if(selected===i){selected=null;draw();return}const piece=board[selected];const isWhite=/[â™™â™–â™˜â™—â™•â™”]/.test(piece);if((turn==="white")!==isWhite){selected=null;draw();return}board[i]=piece;board[selected]="";selected=null;turn=turn==="white"?"black":"white";status.textContent=(turn==="white"?"WeiÃŸ":"Schwarz")+" ist am Zug. Hinweis: Dieses Brett ist eine einfache lokale Zug-Demo, keine vollstÃ¤ndige Schach-Engine.";draw()}
+ draw();addStatus("Hinweis: Die Demo prÃ¼ft keine vollstÃ¤ndigen Schachregeln oder SchachzÃ¼ge.");
 }
 $("#discordLink").addEventListener("click",e=>{const url=window.NEXORA_CONFIG?.discordInvite;if(!url){e.preventDefault();toast("Trage zuerst deinen Discord-Einladungslink in public/config.js ein.")}else e.currentTarget.href=url});
 const initial=location.hash.replace("#","");if(initial&&pages.includes(initial))showPage(initial);else showPage("home");loadUser();
-loadUser();
