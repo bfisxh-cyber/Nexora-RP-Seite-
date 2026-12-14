@@ -1,8 +1,8 @@
-// Nexora RP – öffentliche Website-Konfiguration
-// Trage hier deine Supabase Project URL und deinen Publishable Key ein.
-// Niemals den service_role- oder Secret-Key in eine Website eintragen!
+// Nexora RP â€“ Ã¶ffentliche Website-Konfiguration
+// Publishable Key darf im Browser verwendet werden, wenn Supabase korrekt abgesichert ist.
+// Niemals Secret-/service_role-Key oder das Datenbankpasswort hier eintragen!
 window.NEXORA_CONFIG = {
   discordInvite: "https://discord.gg/K9as9RujEE",
-  supabaseUrl: "HIER_DEINE_SUPABASE_PROJECT_URL_EINTRAGEN",
-  supabasePublishableKey: "HIER_DEIN_SUPABASE_PUBLISHABLE_KEY_EINTRAGEN"
+  supabaseUrl: "https://drlqdihlftkzqodzovdx.supabase.co",
+  supabasePublishableKey: "sb_publishable_FManb0ALIn9fGq-o9UCUGQ_YTwRG0Re"
 };
