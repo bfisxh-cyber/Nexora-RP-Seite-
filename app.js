@@ -1,9 +1,6 @@
 const $ = (s, root=document) => root.querySelector(s);
 const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const pages = ["home","rules","games","discord","auth"];
-let authMode = "login";
-const supabaseReady = !!(window.supabase && window.NEXORA_CONFIG?.supabaseUrl && window.NEXORA_CONFIG?.supabasePublishableKey && !window.NEXORA_CONFIG.supabaseUrl.startsWith("HIER_") && !window.NEXORA_CONFIG.supabasePublishableKey.startsWith("HIER_"));
-const supabaseClient = supabaseReady ? window.supabase.createClient(window.NEXORA_CONFIG.supabaseUrl, window.NEXORA_CONFIG.supabasePublishableKey) : null;
 let activeRule = "discord";
 let toastTimer;
 $("#year").textContent = new Date().getFullYear();
@@ -22,60 +19,9 @@ function navigate(name){showPage(name);history.replaceState(null,"","#"+name)}
 document.addEventListener("click",e=>{
   const page=e.target.closest("[data-page]");
   if(page){e.preventDefault();navigate(page.dataset.page)}
-  const auth=e.target.closest("[data-open-auth]");
-  if(auth){e.preventDefault();openAuth(auth.dataset.openAuth)}
 });
 $("#menuToggle").addEventListener("click",()=>$("#mainNav").classList.toggle("open"));
 
-function usernameToEmail(username){
-  // Interne Kennung fÃ¼r Supabase Auth; Spieler benÃ¶tigen keine echte E-Mail-Adresse.
-  return `${username.trim().toLowerCase()}@accounts.nexora.invalid`;
-}
-function openAuth(mode){
-  authMode=mode;
-  $("#authTitle").textContent=mode==="login"?"Willkommen zurÃ¼ck.":"Erstelle deinen Account.";
-  $("#authSubtitle").textContent=mode==="login"?"Melde dich mit deinem Benutzernamen und Passwort an.":"WÃ¤hle deinen Community-Namen und ein sicheres Passwort.";
-  $("#usernameField").classList.remove("hidden");
-  $("#authUsername").required=true;
-  $("#authSubmit").innerHTML=mode==="login"?'Einloggen <span>â†—</span>':'Account erstellen <span>â†—</span>';
-  $("#authPassword").autocomplete=mode==="login"?"current-password":"new-password";
-  $("#authSwitch").innerHTML=mode==="login"?'Noch kein Konto? <button type="button" data-open-auth="register">Jetzt registrieren</button>':'Du hast schon ein Konto? <button type="button" data-open-auth="login">Jetzt einloggen</button>';
-  $("#authMessage").textContent="";
-  $("#authForm").reset();
-  navigate("auth");
-}
-$("#authForm").addEventListener("submit",async e=>{
-  e.preventDefault();
-  const username=$("#authUsername").value.trim();
-  const password=$("#authPassword").value;
-  const submit=$("#authSubmit");submit.disabled=true;submit.textContent="Bitte warten â€¦";
-  $("#authMessage").textContent="";
-  try{
-    if(!supabaseClient) throw new Error("Supabase ist noch nicht eingerichtet. PrÃ¼fe Project URL und Publishable Key in config.js.");
-    if(!/^[A-Za-z0-9_]{3,20}$/.test(username)) throw new Error("Dein Benutzername muss 3â€“20 Zeichen haben. Erlaubt sind Buchstaben, Zahlen und _. ");
-    if(password.length<8) throw new Error("Dein Passwort muss mindestens 8 Zeichen haben.");
-    const email=usernameToEmail(username);
-    if(authMode==="register") {
-      const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username}}});
-      if(error) throw error;
-      if(data.session){updateUser(data.user);toast("Dein Account wurde erstellt.");navigate("home");}
-      else {$("#authMessage").textContent="Die Registrierung wurde angenommen. PrÃ¼fe die Supabase-Einstellung fÃ¼r E-Mail-BestÃ¤tigung: Sie muss deaktiviert sein, da keine echte E-Mail-Adresse verwendet wird.";}
-    } else {
-      const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
-      if(error) throw new Error("Anmeldung fehlgeschlagen. PrÃ¼fe Benutzername und Passwort.");
-      updateUser(data.user);toast("Du bist angemeldet.");navigate("home");
-    }
-  }catch(err){$("#authMessage").textContent=err.message||"Anmeldung gerade nicht mÃ¶glich."}
-  finally{submit.disabled=false;submit.innerHTML=authMode==="login"?'Einloggen <span>â†—</span>':'Account erstellen <span>â†—</span>'}
-});
-function updateUser(user){
-  const logged=!!user;
-  $("#navActions").classList.toggle("hidden",logged);
-  $("#userMenu").classList.toggle("hidden",!logged);
-  if(user) $("#userName").textContent=user.user_metadata?.username || "Spieler";
-}
-async function loadUser(){if(!supabaseClient)return;try{const {data}=await supabaseClient.auth.getSession();updateUser(data.session?.user||null);supabaseClient.auth.onAuthStateChange((_event,session)=>updateUser(session?.user||null));}catch{}}
-$("#logoutBtn").addEventListener("click",async()=>{try{if(supabaseClient)await supabaseClient.auth.signOut();updateUser(null);toast("Du wurdest abgemeldet.")}catch{toast("Abmelden gerade nicht mÃ¶glich.")}});
 
 function mdToSafeHtml(text){
   const esc=s=>s.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -192,4 +138,4 @@ function gameChess(){
  draw();addStatus("Hinweis: Die Demo prÃ¼ft keine vollstÃ¤ndigen Schachregeln oder SchachzÃ¼ge.");
 }
 $("#discordLink").addEventListener("click",e=>{const url=window.NEXORA_CONFIG?.discordInvite;if(!url){e.preventDefault();toast("Trage zuerst deinen Discord-Einladungslink in public/config.js ein.")}else e.currentTarget.href=url});
-const initial=location.hash.replace("#","");if(initial&&pages.includes(initial))showPage(initial);else showPage("home");loadUser();
+const initial=location.hash.replace("#","");if(initial&&pages.includes(initial))showPage(initial);else showPage("home");
