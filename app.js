@@ -27,13 +27,16 @@ document.addEventListener("click",e=>{
 });
 $("#menuToggle").addEventListener("click",()=>$("#mainNav").classList.toggle("open"));
 
+function usernameToEmail(username){
+  // Interne Kennung fÃ¼r Supabase Auth; Spieler benÃ¶tigen keine echte E-Mail-Adresse.
+  return `${username.trim().toLowerCase()}@accounts.nexora.invalid`;
+}
 function openAuth(mode){
   authMode=mode;
   $("#authTitle").textContent=mode==="login"?"Willkommen zurÃ¼ck.":"Erstelle deinen Account.";
   $("#authSubtitle").textContent=mode==="login"?"Melde dich mit deinem Benutzernamen und Passwort an.":"WÃ¤hle deinen Community-Namen und ein sicheres Passwort.";
   $("#usernameField").classList.remove("hidden");
   $("#authUsername").required=true;
-  $("#authUsername").autocomplete="username";
   $("#authSubmit").innerHTML=mode==="login"?'Einloggen <span>â†—</span>':'Account erstellen <span>â†—</span>';
   $("#authPassword").autocomplete=mode==="login"?"current-password":"new-password";
   $("#authSwitch").innerHTML=mode==="login"?'Noch kein Konto? <button type="button" data-open-auth="register">Jetzt registrieren</button>':'Du hast schon ein Konto? <button type="button" data-open-auth="login">Jetzt einloggen</button>';
@@ -41,27 +44,22 @@ function openAuth(mode){
   $("#authForm").reset();
   navigate("auth");
 }
-function usernameToAuthEmail(username){
-  // Supabase Auth verlangt intern eine E-Mail-Adresse. Diese feste Alias-Adresse
-  // wird aus dem Benutzernamen gebildet; sie ist keine echte Mailadresse.
-  return username.trim().toLowerCase()+"@users.nexora-rp.invalid";
-}
 $("#authForm").addEventListener("submit",async e=>{
   e.preventDefault();
   const username=$("#authUsername").value.trim();
   const password=$("#authPassword").value;
-  const email=usernameToAuthEmail(username);
   const submit=$("#authSubmit");submit.disabled=true;submit.textContent="Bitte warten â€¦";
   $("#authMessage").textContent="";
   try{
     if(!supabaseClient) throw new Error("Supabase ist noch nicht eingerichtet. PrÃ¼fe Project URL und Publishable Key in config.js.");
     if(!/^[A-Za-z0-9_]{3,20}$/.test(username)) throw new Error("Dein Benutzername muss 3â€“20 Zeichen haben. Erlaubt sind Buchstaben, Zahlen und _. ");
     if(password.length<8) throw new Error("Dein Passwort muss mindestens 8 Zeichen haben.");
+    const email=usernameToEmail(username);
     if(authMode==="register") {
       const {data,error}=await supabaseClient.auth.signUp({email,password,options:{data:{username}}});
       if(error) throw error;
       if(data.session){updateUser(data.user);toast("Dein Account wurde erstellt.");navigate("home");}
-      else {$("#authMessage").textContent="Die Registrierung wurde angelegt, aber Supabase verlangt noch eine BestÃ¤tigung. Bitte schalte in Supabase unter Authentication â†’ Providers â†’ Email die E-Mail-BestÃ¤tigung aus und versuche es erneut.";}
+      else {$("#authMessage").textContent="Die Registrierung wurde angenommen. PrÃ¼fe die Supabase-Einstellung fÃ¼r E-Mail-BestÃ¤tigung: Sie muss deaktiviert sein, da keine echte E-Mail-Adresse verwendet wird.";}
     } else {
       const {data,error}=await supabaseClient.auth.signInWithPassword({email,password});
       if(error) throw new Error("Anmeldung fehlgeschlagen. PrÃ¼fe Benutzername und Passwort.");
